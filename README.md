@@ -426,3 +426,4 @@ ISC
 - [x] GitHub repo structure (backend/web/mobile)
 - [x] README with setup steps + API details
 - [x] Seed script + test credentials
+# micro.market
