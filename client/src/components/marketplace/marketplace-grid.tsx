@@ -14,12 +14,9 @@ export function MarketplaceGrid() {
     currentPage,
     setCurrentPage,
     totalPages,
-    ITEMS_PER_PAGE
   } = useMarketplace();
 
-  // Pagination Logic
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const paginatedProducts = products.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  // API already returns only the current page's items – display them directly
 
   const container = {
     hidden: { opacity: 0 },
@@ -56,14 +53,14 @@ export function MarketplaceGrid() {
             <div key={n} className="h-[400px] bg-secondary animate-pulse rounded-xl" />
           ))}
         </div>
-      ) : paginatedProducts.length > 0 ? (
+      ) : products.length > 0 ? (
         <motion.div 
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           variants={container}
           initial="hidden"
           animate="show"
         >
-          {paginatedProducts.map((product) => (
+          {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </motion.div>

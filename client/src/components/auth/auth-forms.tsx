@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,14 @@ export function AuthForms() {
   const { login, register, isLoading } = useAuth();
   const [_, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState("login");
-  
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "register") setActiveTab("register");
+  }, []);
+
   // Login State
-  const [loginEmail, setLoginEmail] = useState("demo@example.com");
+  const [loginEmail, setLoginEmail] = useState("test@example.com");
   const [loginPassword, setLoginPassword] = useState("password123");
   
   // Register State
@@ -22,11 +27,18 @@ export function AuthForms() {
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
 
+  const getReturnTo = () => {
+    if (typeof window === "undefined") return "/marketplace";
+    const params = new URLSearchParams(window.location.search);
+    const returnTo = params.get("returnTo");
+    return returnTo && returnTo.startsWith("/") ? returnTo : "/marketplace";
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await login(loginEmail, loginPassword);
-      setLocation("/marketplace");
+      setLocation(getReturnTo());
     } catch (error) {
       // Toast handled in context
     }
@@ -36,7 +48,7 @@ export function AuthForms() {
     e.preventDefault();
     try {
       await register(regName, regEmail, regPassword);
-      setLocation("/marketplace");
+      setLocation(getReturnTo());
     } catch (error) {
       // Toast handled in context
     }
@@ -90,9 +102,7 @@ export function AuthForms() {
               </Button>
             </form>
             <div className="mt-4 text-center text-xs text-muted-foreground">
-              <p>Demo Credentials:</p>
-              <p>Email: demo@example.com</p>
-              <p>Password: password123</p>
+              <p>Demo: test@example.com / password123</p>
             </div>
           </TabsContent>
           

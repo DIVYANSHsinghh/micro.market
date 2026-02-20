@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 export function Navbar() {
   const { user, logout } = useAuth();
-  const { favorites } = useMarketplace();
+  const { favorites, cartItems } = useMarketplace();
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -49,6 +49,16 @@ export function Navbar() {
         </div>
 
         <div className="hidden md:flex items-center gap-4">
+          <Link href="/cart">
+            <Button variant="ghost" size="icon" className="relative">
+              <ShoppingBag className="w-5 h-5" />
+              {cartItems.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center bg-primary text-primary-foreground text-xs rounded-full">
+                  {cartItems.length}
+                </span>
+              )}
+            </Button>
+          </Link>
           <Link href="/favorites">
             <Button variant="ghost" size="icon" className="relative">
               <Heart className="w-5 h-5" />
@@ -62,8 +72,10 @@ export function Navbar() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="gap-2 pl-2 pr-4">
-                  <img src={user.avatar} alt={user.username} className="w-6 h-6 rounded-full" />
-                  <span className="font-medium">{user.username}</span>
+                  <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="font-medium">{user.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
@@ -103,6 +115,16 @@ export function Navbar() {
                 <Link href="/marketplace" onClick={() => setIsMobileMenuOpen(false)}>
                   <a className="text-lg font-medium">Marketplace</a>
                 </Link>
+                <Link href="/cart" onClick={() => setIsMobileMenuOpen(false)}>
+                  <a className="text-lg font-medium flex items-center gap-2">
+                    Cart
+                    {cartItems.length > 0 && (
+                      <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded-full">
+                        {cartItems.length}
+                      </span>
+                    )}
+                  </a>
+                </Link>
                 <Link href="/favorites" onClick={() => setIsMobileMenuOpen(false)}>
                   <a className="text-lg font-medium flex items-center gap-2">
                     Favorites
@@ -119,8 +141,10 @@ export function Navbar() {
                 {user ? (
                   <>
                     <div className="flex items-center gap-3 mb-2">
-                      <img src={user.avatar} alt={user.username} className="w-8 h-8 rounded-full" />
-                      <div className="font-medium">{user.username}</div>
+                      <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold">
+                        {user.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="font-medium">{user.name}</div>
                     </div>
                     <Button variant="destructive" onClick={() => {
                       logout();

@@ -2,13 +2,16 @@ import { Navbar } from "@/components/layout/navbar";
 import { Hero } from "@/components/home/hero";
 import { MarketplaceGrid } from "@/components/marketplace/marketplace-grid";
 import { AuthForms } from "@/components/auth/auth-forms";
-import { Switch, Route, useRoute, Link } from "wouter";
+import { Switch, Route, Link, useLocation } from "wouter";
+import { useState, useEffect } from "react";
 import { useAuth, AuthProvider } from "@/lib/auth-context";
 import { useMarketplace, MarketplaceProvider } from "@/lib/marketplace-context";
+import { LoginRequiredProvider } from "@/lib/LoginRequiredContext";
 import { ProductCard } from "@/components/ui/product-card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Heart } from "lucide-react";
+import { ArrowLeft, Loader2, Heart, ShoppingCart } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
+import { api } from "@/lib/api";
 
 function Home() {
   const { products } = useMarketplace();
@@ -70,11 +73,66 @@ function Marketplace() {
 }
 
 function ProductDetail({ params }: { params: { id: string } }) {
-  const { products, toggleFavorite, favorites } = useMarketplace();
-  const product = products.find(p => p.id === params.id);
+  const { user } = useAuth();
+  const { toggleFavorite, favorites } = useMarketplace();
+  const [, setLocation] = useLocation();
+  const [product, setProduct] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadProduct = async () => {
+      try {
+        setLoading(true);
+        const data = await api.getProduct(params.id);
+        setProduct(data);
+      } catch (error) {
+        console.error("Error loading product:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadProduct();
+  }, [params.id]);
+
   const isFavorite = product ? favorites.includes(product.id) : false;
 
-  if (!product) return <div>Product not found</div>;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return <div className="min-h-screen flex items-center justify-center">Product not found</div>;
+  }
+
+  // Guest: must log in to view product details
+  if (!user) {
+    const returnTo = `/product/${params.id}`;
+    return (
+      <div className="min-h-screen bg-background pt-8 pb-20 flex flex-col items-center justify-center px-4">
+        <div className="text-center max-w-md border rounded-2xl p-8 bg-card shadow-sm">
+          <h2 className="text-xl font-display font-bold mb-2">Login required</h2>
+          <p className="text-muted-foreground mb-6">
+            Log in or sign up to view product details, add to cart, or save favorites.
+          </p>
+          <div className="flex gap-3 justify-center">
+            <Button variant="outline" onClick={() => setLocation(`/auth?returnTo=${encodeURIComponent(returnTo)}`)}>
+              Log in
+            </Button>
+            <Button onClick={() => setLocation(`/auth?mode=register&returnTo=${encodeURIComponent(returnTo)}`)}>
+              Sign up
+            </Button>
+          </div>
+          <Link href="/marketplace">
+            <a className="block mt-6 text-sm text-muted-foreground hover:text-primary">← Back to Marketplace</a>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background pt-8 pb-20">
@@ -92,18 +150,11 @@ function ProductDetail({ params }: { params: { id: string } }) {
           </div>
           
           <div className="flex flex-col justify-center">
-            <div className="text-sm font-bold text-primary/60 uppercase tracking-widest mb-4">
-              {product.category}
-            </div>
             <h1 className="text-4xl md:text-5xl font-display font-bold mb-6 leading-tight">
               {product.title}
             </h1>
             <div className="flex items-center gap-4 mb-8">
               <span className="text-3xl font-sans font-bold">${product.price.toFixed(2)}</span>
-              <div className="flex items-center gap-1 text-yellow-500">
-                <span>★★★★☆</span>
-                <span className="text-muted-foreground text-sm font-medium ml-2">({product.rating} / 5.0)</span>
-              </div>
             </div>
             
             <p className="text-lg text-muted-foreground mb-10 leading-relaxed">
@@ -151,17 +202,62 @@ function AuthPage() {
 }
 
 function FavoritesPage() {
-  const { favorites, products } = useMarketplace();
-  const favoriteProducts = products.filter(p => favorites.includes(p.id));
-  
+  const { user } = useAuth();
+  const { favorites } = useMarketplace();
+  const [, setLocation] = useLocation();
+  const [favoriteProducts, setFavoriteProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(!!user);
+
+  useEffect(() => {
+    if (!user) {
+      setFavoriteProducts([]);
+      setLoading(false);
+      return;
+    }
+    const load = async () => {
+      try {
+        const res = await api.getFavorites();
+        setFavoriteProducts(res.favorites);
+      } catch {
+        setFavoriteProducts([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [user]);
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background pt-8 pb-20 flex flex-col items-center justify-center px-4">
+        <div className="text-center max-w-md border rounded-2xl p-8 bg-card shadow-sm">
+          <Heart className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-xl font-display font-bold mb-2">Your Favorites</h2>
+          <p className="text-muted-foreground mb-6">Log in to see your saved items. Each user has their own list.</p>
+          <Button onClick={() => setLocation("/auth")}>Log in</Button>
+          <Link href="/marketplace">
+            <a className="block mt-4 text-sm text-muted-foreground hover:text-primary">← Browse Marketplace</a>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background pt-8 pb-20">
       <div className="container mx-auto px-4">
         <h1 className="text-4xl font-display font-bold mb-8">Your Favorites</h1>
-        
         {favoriteProducts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {favoriteProducts.map(product => (
+            {favoriteProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -170,6 +266,78 @@ function FavoritesPage() {
             <Heart className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-xl font-medium text-muted-foreground">No favorites yet</h3>
             <p className="text-muted-foreground/80 mb-6">Start exploring to save items you love.</p>
+            <Link href="/marketplace">
+              <Button>Browse Marketplace</Button>
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CartPage() {
+  const { user } = useAuth();
+  const { cartItems, removeFromCart } = useMarketplace();
+  const [, setLocation] = useLocation();
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background pt-8 pb-20 flex flex-col items-center justify-center px-4">
+        <div className="text-center max-w-md border rounded-2xl p-8 bg-card shadow-sm">
+          <ShoppingCart className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-xl font-display font-bold mb-2">Your Cart</h2>
+          <p className="text-muted-foreground mb-6">Log in to see your cart. Cart items are saved per account.</p>
+          <Button onClick={() => setLocation("/auth")}>Log in</Button>
+          <Link href="/marketplace">
+            <a className="block mt-4 text-sm text-muted-foreground hover:text-primary">← Browse Marketplace</a>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  return (
+    <div className="min-h-screen bg-background pt-8 pb-20">
+      <div className="container mx-auto px-4">
+        <h1 className="text-4xl font-display font-bold mb-8">Your Cart</h1>
+        {cartItems.length > 0 ? (
+          <div className="space-y-6">
+            {cartItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex gap-4 p-4 border rounded-xl bg-card items-center"
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className="w-24 h-24 object-cover rounded-lg"
+                />
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold truncate">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm">Qty: {item.quantity}</p>
+                  <p className="font-bold">${(item.price * item.quantity).toFixed(2)}</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => removeFromCart(item.id)}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <div className="border-t pt-4 text-right">
+              <p className="text-lg font-bold">Total: ${total.toFixed(2)}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-20 border-2 border-dashed border-border rounded-xl">
+            <ShoppingCart className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-xl font-medium text-muted-foreground">Your cart is empty</h3>
+            <p className="text-muted-foreground/80 mb-6">Add items from the marketplace.</p>
             <Link href="/marketplace">
               <Button>Browse Marketplace</Button>
             </Link>
@@ -190,6 +358,7 @@ function AppContent() {
         <Route path="/product/:id" component={ProductDetail} />
         <Route path="/auth" component={AuthPage} />
         <Route path="/favorites" component={FavoritesPage} />
+        <Route path="/cart" component={CartPage} />
         <Route>
           <div className="min-h-screen flex items-center justify-center">
             <h1 className="text-2xl font-bold">404 - Not Found</h1>
@@ -209,8 +378,10 @@ export default function App() {
   return (
     <AuthProvider>
       <MarketplaceProvider>
-        <AppContent />
-        <Toaster />
+        <LoginRequiredProvider>
+          <AppContent />
+          <Toaster />
+        </LoginRequiredProvider>
       </MarketplaceProvider>
     </AuthProvider>
   );
